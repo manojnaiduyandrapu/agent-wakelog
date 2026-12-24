@@ -2,7 +2,7 @@
 
 Shows what an always-on agent did, and why, across days and many wake-ups.
 
-> **Status: work in progress.** Recording, the timeline, alerts and the dashboard work. To see what the alerts are worth, I [broke a real agent in 12 ways](#does-it-notice-when-something-breaks): they caught 5 of them every time and a sixth in 4 runs of 5. The other 6, all quieter, went by almost unnoticed.
+> To see what the alerts are worth, I [broke a real agent in 12 ways](#does-it-notice-when-something-breaks): they caught 5 of them every time and a sixth in 4 runs of 5. The other 6, all quieter, went by almost unnoticed.
 
 ![The dashboard with a simulated agent](docs/dashboard.png)
 
