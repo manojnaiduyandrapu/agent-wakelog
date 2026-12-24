@@ -27,6 +27,9 @@ ATTEMPT = "wakelog.attempt"
 OUTCOME = "wakelog.outcome"
 REASON = "wakelog.reason"
 COST_USD = "wakelog.cost_usd"
+WAITING_FOR = "wakelog.waiting_for"  # who has to act next, or "nothing"
+VERDICT = "wakelog.verdict"  # what a person decided: approved or rejected
+INPUT_HASH = "wakelog.input_hash"  # tells whether two calls were the same, not what they were
 
 # Prompts, answers and tool data. Never kept unless someone asks for it.
 CONTENT = frozenset(

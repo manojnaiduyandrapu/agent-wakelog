@@ -1,4 +1,6 @@
 import gzip
+import threading
+import time
 import urllib.error
 import urllib.request
 
@@ -9,6 +11,7 @@ from opentelemetry.proto.trace.v1.trace_pb2 import ResourceSpans, ScopeSpans, Sp
 
 from agent_wakelog import collect
 from agent_wakelog.collect import MAX_BODY
+from agent_wakelog.store import Store
 
 PROTOBUF = {"Content-Type": "application/x-protobuf"}
 
@@ -60,6 +63,39 @@ def test_the_same_span_sent_twice_is_kept_once(store, collector):
 @pytest.mark.parametrize("keep", [False, True])
 def test_prompts_are_dropped_unless_asked_for(keep):
     message = request(**{"gen_ai.input.messages": "hello", "other": "kept"})
-    [row] = collect.parse(message, keep_content=keep)
+    if not keep:
+        collect.clean(message)
+    [row] = collect.parse(message)
     assert ("gen_ai.input.messages" in row.attributes) == keep
     assert row.attributes["other"] == "kept"
+
+
+def test_forwarded_spans_are_cleaned_too(tmp_path, store, collector):
+    """The fixture is the second receiver. A first one forwards to it."""
+    first = Store(tmp_path / "first.db")
+    server = collect.server(first, 0, forward=collector, keep_content=False)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    secret = "sk-" + "ant-api03-abcdefghijklmnop"
+    message = request(**{"wakelog.subject": "a", "gen_ai.input.messages": "hi", "note": secret})
+    message.resource_spans[0].scope_spans[0].spans[0].status.message = "hi"
+    assert (
+        post(f"http://127.0.0.1:{server.server_port}/v1/traces", message.SerializeToString()) == 200
+    )
+    for _ in range(50):
+        if store.traces("a"):
+            break
+        time.sleep(0.05)
+    for s in (first, store):
+        [[row]] = s.traces("a")
+        assert row.attributes == {"wakelog.subject": "a", "note": "[secret]"}
+    server.shutdown()
+
+
+def test_a_dead_forward_address_does_not_stop_the_receiver(tmp_path):
+    store = Store(tmp_path / "a.db")
+    server = collect.server(store, 0, forward="http://127.0.0.1:9")
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    body = request(**{"wakelog.subject": "a"}).SerializeToString()
+    assert post(f"http://127.0.0.1:{server.server_port}/v1/traces", body) == 200
+    assert store.traces("a")
+    server.shutdown()

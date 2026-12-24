@@ -20,6 +20,11 @@ class WakeUp:
     reason: str
     attempt: int
     steps: list[SpanRow]
+    finished: bool
+    failed: bool
+    last_sign: datetime  # when anything was last heard from it
+    waiting_for: str
+    verdict: str
 
 
 def wake_ups(traces: list[list[SpanRow]]) -> list[WakeUp]:
@@ -41,6 +46,11 @@ def wake_ups(traces: list[list[SpanRow]]) -> list[WakeUp]:
                 reason=a.get(names.REASON, ""),
                 attempt=a.get(names.ATTEMPT, 1),
                 steps=steps,
+                finished=root is not None,
+                failed=bool(root and root.error),
+                last_sign=datetime.fromtimestamp(max(s.end_ns for s in spans) / 1e9, UTC),
+                waiting_for=a.get(names.WAITING_FOR, ""),
+                verdict=a.get(names.VERDICT, ""),
             )
         )
     return sorted(found, key=lambda w: (w.at, w.order))

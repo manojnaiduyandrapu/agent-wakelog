@@ -1,5 +1,7 @@
 """Helpers for the agent itself. They make ordinary OpenTelemetry spans, so any backend works."""
 
+import hashlib
+import json
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -38,11 +40,21 @@ class Wake:
     def __init__(self, span: Span):
         self._span = span
 
-    def outcome(self, name: str, reason: str = "") -> None:
-        """What came of this wake-up. Staying quiet is an outcome too."""
+    def outcome(
+        self, name: str, reason: str = "", *, waiting_for: str = "", verdict: str = ""
+    ) -> None:
+        """What came of this wake-up. Staying quiet is an outcome too.
+
+        waiting_for says who has to act next, such as "approval". Say "nothing" when that is over.
+        verdict is "approved" or "rejected", when this wake-up brings a person's decision.
+        """
         self._span.set_attribute(names.OUTCOME, name)
         if reason:
             self._span.set_attribute(names.REASON, reason)
+        if waiting_for:
+            self._span.set_attribute(names.WAITING_FOR, waiting_for)
+        if verdict:
+            self._span.set_attribute(names.VERDICT, verdict)
 
     @property
     def traceparent(self) -> str:
@@ -141,11 +153,25 @@ def model_call(provider: str, model: str) -> Iterator[ModelCall]:
         yield ModelCall(span)
 
 
+class ToolCall:
+    def __init__(self, span: Span):
+        self._span = span
+
+    def failed(self, kind: str) -> None:
+        """For a tool that reports a problem in its answer instead of raising an error."""
+        self._span.set_attribute(names.ERROR_TYPE, kind)
+        self._span.set_status(Status(StatusCode.ERROR))
+
+
 @contextmanager
-def tool(name: str) -> Iterator[Span]:
+def tool(name: str, input: object = None) -> Iterator["ToolCall"]:
+    """The input itself is not recorded. Only a short hash is, to notice repeated calls."""
     attributes = {names.OPERATION: "execute_tool", names.TOOL: name}
+    if input is not None:
+        text = json.dumps(input, sort_keys=True, default=str)
+        attributes[names.INPUT_HASH] = hashlib.sha256(text.encode()).hexdigest()[:16]
     with _span(f"execute_tool {name}", _with_subject(attributes)) as span:
-        yield span
+        yield ToolCall(span)
 
 
 def _with_subject(attributes: dict) -> dict:

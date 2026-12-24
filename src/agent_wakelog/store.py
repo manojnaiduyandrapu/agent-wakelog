@@ -66,6 +66,9 @@ class Store:
                from spans where subject is not null group by subject order by last_ns desc"""
         ).fetchall()
 
+    def everything(self) -> dict[str, list[list[SpanRow]]]:
+        return {s["subject"]: self.traces(s["subject"]) for s in self.subjects()}
+
     def traces(self, subject: str) -> list[list[SpanRow]]:
         """Every trace about this subject, each with its spans in order."""
         rows = self._db.execute(
