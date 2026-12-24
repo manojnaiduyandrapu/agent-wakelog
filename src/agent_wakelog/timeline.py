@@ -53,6 +53,11 @@ def wake_ups(traces: list[list[SpanRow]]) -> list[WakeUp]:
                 verdict=a.get(names.VERDICT, ""),
             )
         )
+    # A killed wake-up only has its real start time. The retry has the time of the event, which is
+    # earlier. Without this, the retry would come before the crash that caused it.
+    for w in found:
+        if not w.finished:
+            w.at = min([w.at, *(o.at for o in found if o.finished and o.order > w.order)])
     return sorted(found, key=lambda w: (w.at, w.order))
 
 

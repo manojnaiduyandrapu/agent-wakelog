@@ -132,9 +132,10 @@ class Lab:
                 busy |= bool(again)
 
     def decide(self, *, approve: bool) -> None:
+        """Answers the draft about the newest issue."""
         from repo_caretaker import approvals
 
-        draft = approvals.pending(self.conn)[-1]
+        [draft] = [d for d in approvals.pending(self.conn) if d["issue_number"] == self.number]
         approvals.decide(self.conn, draft["id"], approve=approve, now=self.clock.now())
 
     def pass_time(self, **length: float) -> None:
@@ -328,6 +329,7 @@ def killed_investigation(lab: Lab) -> Iterator[None]:
     subject = _queue_investigation(lab)
     with _victim(lab, "investigator"):
         _until(lambda: len(_steps(lab, subject)) >= 3)
+    lab.clock.advance_to(datetime.now(UTC))
     yield
 
 
@@ -345,6 +347,7 @@ def killed_first_call(lab: Lab) -> Iterator[None]:
     with _victim(lab, "worker"):
         _until(lambda: lab.conn.execute(taken).fetchone())
         time.sleep(1)
+    lab.clock.advance_to(datetime.now(UTC))
     yield
 
 
@@ -535,10 +538,9 @@ def table(rows: list[dict]) -> str:
         mine = [r for r in rows if r["fault"] == name]
         hits = [r for r in mine if r["rules"]]
         rules = ", ".join(sorted({f"`{rule}`" for r in hits for rule in r["rules"]}))
-        when = sorted({_when(r) for r in hits}, key=len)
         lines.append(
             f"| {fault.what} | {fault.guess} | {len(hits)} of {len(mine)} "
-            f"| {rules or '-'} | {'; '.join(when) or '-'} |"
+            f"| {rules or '-'} | {_when(hits)} |"
         )
     total = sum(false.values())
     return "\n".join(
@@ -551,11 +553,17 @@ def table(rows: list[dict]) -> str:
     )
 
 
-def _when(r: dict) -> str:
-    if r["minutes"]:
-        m = r["minutes"]
-        return f"after {m // 1440} days" if m >= 2880 else f"after {m} minutes"
-    return "at once" if r["events"] == 1 else f"after {r['events']} wake-ups"
+def _when(hits: list[dict]) -> str:
+    if not hits:
+        return "-"
+    slowest = max(r["minutes"] for r in hits)
+    if slowest:
+        days = slowest // 1440
+        return f"after {days} days" if days else f"after {slowest} minutes"
+    issues = sorted({r["events"] for r in hits})
+    if issues == [1]:
+        return "at once"
+    return "after " + " to ".join(str(n) for n in sorted({issues[0], issues[-1]})) + " issues"
 
 
 def main() -> None:
@@ -572,7 +580,7 @@ def main() -> None:
             jobs += [(f, 100 + s) for f in FAULTS for s in range(RUNS_PER_FAULT)]
         # Tracing is set up once per process, so each lab gets a new one.
         spawn = multiprocessing.get_context("spawn")
-        with ProcessPoolExecutor(8, mp_context=spawn, max_tasks_per_child=1) as pool:
+        with ProcessPoolExecutor(12, mp_context=spawn, max_tasks_per_child=1) as pool:
             rows = list(pool.map(run, jobs))
         if args.healthy_only:
             print(json.dumps(rows, indent=1))

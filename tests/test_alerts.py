@@ -4,6 +4,7 @@ import pytest
 
 from agent_wakelog import alerts, names
 from agent_wakelog.store import SpanRow
+from agent_wakelog.timeline import wake_ups
 
 START = datetime(2026, 1, 5, 10, tzinfo=UTC)
 count = iter(range(10**6))
@@ -64,6 +65,14 @@ def rules(traces, hours=1000):
 )
 def test_rules(traces, expected):
     assert rules(traces) == expected
+
+
+def test_a_retry_counts_even_though_its_event_is_older_than_the_crash():
+    """The killed wake-up has no event time, only the time it really started."""
+    crash, retry = wake(2, tool(), finished=False), wake(3)
+    retry[0].attributes[names.HAPPENED_AT] = START.isoformat()
+    assert [w.finished for w in wake_ups([retry, crash])] == [False, True]
+    assert rules([retry, crash]) == []
 
 
 def test_nothing_is_reported_too_early():
