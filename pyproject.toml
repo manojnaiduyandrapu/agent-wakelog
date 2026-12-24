@@ -1,0 +1,28 @@
+[project]
+name = "agent-wakelog"
+version = "0.1.0"
+description = "Shows what an always-on agent did, and why, across days and many wake-ups"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.13"
+dependencies = [
+  "opentelemetry-exporter-otlp-proto-http>=1.40",
+  "opentelemetry-proto>=1.40",
+  "opentelemetry-sdk>=1.40",
+]
+
+[project.scripts]
+wakelog = "agent_wakelog.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
