@@ -4,6 +4,10 @@ Shows what an always-on agent did, and why, across days and many wake-ups.
 
 > **Status: work in progress.** Recording, the timeline, alerts and the dashboard work. To see what the alerts are worth, I [broke a real agent in 12 ways](#does-it-notice-when-something-breaks): they caught 5 of them every time and a sixth in 4 runs of 5. The other 6, all quieter, went by almost unnoticed.
 
+![The dashboard with a simulated agent](docs/dashboard.png)
+
+*A simulated agent on the [Grafana dashboard](#dashboard), which runs on your machine.*
+
 Normal tracing is built for a request that starts and ends. An always-on agent handles one issue or customer over days: it wakes up, does something small, and sleeps again. This project turns those scattered wake-ups into one readable story:
 
 ```
@@ -108,14 +112,12 @@ uv run --with-editable ../repo-caretaker python experiments/planted_faults.py
 
 ## Dashboard
 
-![The dashboard with a simulated agent](docs/dashboard.png)
-
 ```bash
 docker compose up -d                                       # Grafana and Tempo, about 900 MB
 uv run wakelog collect --forward http://localhost:4328     # cleans the spans, then passes them on
 ```
 
-Open http://localhost:3300. The picture shows the simulated agent from the fault test. The dashboard goes back a week at most, and only shows spans that arrive while they are fresh.
+Open http://localhost:3300. The picture at the top shows the simulated agent from the fault test. The dashboard goes back a week at most, and only shows spans that arrive while they are fresh.
 
 ## Use it in an agent
 
