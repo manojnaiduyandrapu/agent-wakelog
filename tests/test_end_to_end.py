@@ -1,3 +1,4 @@
+import json
 import os
 import signal
 import subprocess
@@ -42,6 +43,18 @@ def test_a_story_over_several_days(store, collector):
     first, second = traces
     links = {link for span in second for link in span.links}
     assert links == {first[0].trace_id} != {second[0].trace_id}
+
+
+def test_a_story_can_be_exported_for_an_eval(store, collector, tmp_path):
+    run_agent("story", collector)
+    command = [sys.executable, "-m", "agent_wakelog.cli", "--db", tmp_path / "wakelog.db"]
+    done = subprocess.run([*command, "export", "me/lib#5"], capture_output=True, text=True)
+    story = json.loads(done.stdout)
+    first, second = story["wake_ups"]
+    assert (first["trigger"], first["outcome"]) == ("issue_opened", "asked_approval")
+    assert first["cost_usd"] == 0.0123
+    assert [s.get("tool") for s in first["steps"]] == [None, "run_test"]
+    assert second["steps"][0]["error"] == "ValueError"
 
 
 def test_a_killed_agent_still_shows_what_it_finished(store, collector):

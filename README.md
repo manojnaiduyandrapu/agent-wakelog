@@ -47,6 +47,8 @@ uv run wakelog subjects
 uv run wakelog timeline refund-1042
 ```
 
+`uv run wakelog export refund-1042` prints one story as JSON, to turn a bad run into an eval case.
+
 `uv run wakelog check` looks for trouble and exits with 1 if it finds any, so a scheduled job can use it.
 
 The example is a pretend agent. [repo-caretaker](https://github.com/manojnaiduyandrapu/repo-caretaker) is a real one that sends the same spans.

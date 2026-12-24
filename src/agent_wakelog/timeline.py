@@ -13,6 +13,7 @@ QUIET_GAP = timedelta(hours=1)
 
 @dataclass
 class WakeUp:
+    trace_id: str
     at: datetime
     order: int
     trigger: str
@@ -39,6 +40,7 @@ def wake_ups(traces: list[list[SpanRow]]) -> list[WakeUp]:
             outcome = f"failed: {a.get(names.ERROR_TYPE, 'error')}"
         found.append(
             WakeUp(
+                trace_id=first.trace_id,
                 at=_when(first),
                 order=first.start_ns,
                 trigger=a.get(names.TRIGGER, "unknown"),

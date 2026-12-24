@@ -1,12 +1,14 @@
 """Command line: receive spans, list subjects, print a timeline."""
 
 import argparse
+import json
 import os
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
 from . import alerts, collect, timeline
+from .export import export
 from .store import Store
 
 
@@ -23,6 +25,8 @@ def main() -> None:
     sub.add_parser("check", help="look for trouble. Exits with 1 if there is any")
     t = sub.add_parser("timeline", help="show everything that happened to one subject")
     t.add_argument("subject")
+    x = sub.add_parser("export", help="print one subject as JSON, to make an eval case from")
+    x.add_argument("subject")
     args = p.parse_args()
 
     if args.command == "collect":
@@ -48,11 +52,15 @@ def main() -> None:
         if found:
             sys.exit(1)
         print("Nothing needs a look.")
-    elif args.command == "timeline":
+    elif args.command in ("timeline", "export"):
         traces = store.traces(args.subject)
         if not traces:
             sys.exit(f"Nothing recorded about {args.subject}. Try `wakelog subjects`.")
-        print(timeline.render(args.subject, traces))
+        if args.command == "timeline":
+            print(timeline.render(args.subject, traces))
+        else:
+            found = alerts.check(store.everything(), datetime.now(UTC))
+            print(json.dumps(export(args.subject, traces, found), indent=2))
 
 
 if __name__ == "__main__":
