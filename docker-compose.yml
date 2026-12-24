@@ -1,0 +1,16 @@
+# Grafana and Tempo in one container, for one person on one machine: there is no login.
+services:
+  grafana:
+    image: grafana/otel-lgtm:0.44.0
+    ports:
+      - "127.0.0.1:3300:3000"
+      - "127.0.0.1:4328:4318"
+    environment:
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/wakelog/dashboard.json
+    volumes:
+      - ./grafana/dashboard.json:/etc/wakelog/dashboard.json:ro
+      - ./grafana/provider.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/wakelog.yaml:ro
+      - ./grafana/tempo.yaml:/otel-lgtm/tempo-config.yaml:ro
+      - data:/data
+volumes:
+  data:

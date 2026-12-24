@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: wakelog
+    type: file
+    options:
+      path: /etc/wakelog/dashboard.json
